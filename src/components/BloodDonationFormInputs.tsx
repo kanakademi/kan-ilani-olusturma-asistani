@@ -1,44 +1,25 @@
-import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import LabeledTextField from "./LabeledTextField";
-import { Checkbox, FormControlLabel, IconButton } from "@mui/material";
+import { Checkbox, FormControlLabel, IconButton, MenuItem, TextField } from "@mui/material";
 import { InfoOutlined } from "@mui/icons-material";
 import Swal from "sweetalert2";
-import { type DonationInfo, REGARDLESS_BLOOD_GROUP, MAX_BLOOD_GROUP_SELECTION } from "../entities/DonationInfo";
+import { type DonationInfo, REGARDLESS_BLOOD_GROUP, MAX_BLOOD_GROUP_SELECTION, BLOOD_TYPES } from "../entities/DonationInfo";
 import { getTemplateList } from "../templates";
 
 const BLOOD_GROUPS = ["A RH (+)", "A RH (-)", "B RH (+)", "B RH (-)", "AB RH (+)", "AB RH (-)", "0 RH (+)", "0 RH (-)"];
-// değer görsele Türkçe yazılır, etiket seçili dilde gösterilir
-const BLOOD_TYPES = [
-  ["Kırmızı Kan", "redBlood"],
-  ["Trombosit", "platelet"],
-  ["Granülosit", "granulocyte"],
-  ["Plazma", "plasma"],
-  ["Kök Hücre", "stemCell"],
-] as const;
+const BLOOD_TYPE_KEYS: Record<string, string> = Object.fromEntries(BLOOD_TYPES);
 
 interface InputProps {
   donationInfo: DonationInfo;
   selectedTemplate: number;
   showErrors: boolean;
   handleDonationInfoChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => void;
-  toggleBloodGroup: (group: string) => void;
-  toggleBloodType: (type: string) => void;
+  setBloodGroups: (groups: string[]) => void;
+  setBloodType: (types: string[]) => void;
   handleDonationInfoPhoneChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
   handleDonationInfoDateChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
   handleTemplateChange: (index: number) => void;
-}
-
-function Section({ no, title, children }: { no: number; title: string; children: ReactNode }) {
-  return (
-    <fieldset className="bolum">
-      <legend className="bolum__baslik">
-        <span className="bolum__no">{String(no).padStart(2, "0")}</span>
-        {title}
-      </legend>
-      {children}
-    </fieldset>
-  );
+  ust?: React.ReactNode; // formun üstünde gösterilecek ek bölüm (ilandan doldur kutusu)
 }
 
 export default function BloodDonationFormInputs(props: InputProps) {
@@ -46,8 +27,8 @@ export default function BloodDonationFormInputs(props: InputProps) {
   const { donationInfo: d, showErrors } = props;
 
   const isEmpty = (val: string) => val.trim().length === 0;
+
   const hasRegardless = d.bloodGroup.includes(REGARDLESS_BLOOD_GROUP);
-  // sınıra ulaşınca seçili olanlar tıklanabilir kalır ki biri bırakılıp başkası seçilebilsin
   const limitReached = d.bloodGroup.length >= MAX_BLOOD_GROUP_SELECTION;
 
   const bloodGroupError = showErrors && d.bloodGroup.length === 0;
@@ -88,55 +69,54 @@ export default function BloodDonationFormInputs(props: InputProps) {
 
   return (
     <form className="form" onSubmit={(e) => e.preventDefault()}>
-      <Section no={1} title={t("sectionNeed")}>
-        <div className="secim-baslik" id="kan-grubu">{t("bloodGroup")}</div>
-        <div className="secim secim--4" role="group" aria-labelledby="kan-grubu">
-          {BLOOD_GROUPS.map((group) => {
+        {props.ust}
+        {/* uzun düğme ızgarası yerine açılır liste: ekranda tek alan görünür (eski sitedeki gibi) */}
+        <TextField
+          select
+          fullWidth
+          size="small"
+          margin="dense"
+          label={t("bloodGroup")}
+          value={d.bloodGroup}
+          error={bloodGroupError}
+          helperText={bloodGroupError ? t("requiredText") : ""}
+          slotProps={{ select: { multiple: true, renderValue: (v) => (v as string[]).map((g) => (g === REGARDLESS_BLOOD_GROUP ? t("regardlessOfBloodType") : g)).join(", ") } }}
+          onChange={(e) => props.setBloodGroups(e.target.value as unknown as string[])}
+        >
+          {[...BLOOD_GROUPS, REGARDLESS_BLOOD_GROUP].map((group) => {
             const selected = d.bloodGroup.includes(group);
+            // PR #46: "fark etmeksizin" seçiliyken diğerleri, 4 grup seçiliyken seçilmemişler ve "fark etmeksizin" kapalı;
+            // seçili olanlar tıklanabilir kalır ki biri bırakılıp başkası seçilebilsin
+            const disabled = group === REGARDLESS_BLOOD_GROUP ? limitReached : (hasRegardless || limitReached) && !selected;
             return (
-              <button
-                key={group}
-                type="button"
-                className="secim__dugme"
-                aria-pressed={selected}
-                disabled={limitReached && !selected}
-                onClick={() => props.toggleBloodGroup(group)}
-              >
-                {group.replace(" RH (", " Rh").replace(")", "")}
-              </button>
+              <MenuItem key={group} value={group} disabled={disabled}>
+                <Checkbox size="small" checked={selected} sx={{ p: 0, mr: 1 }} />
+                {group === REGARDLESS_BLOOD_GROUP ? t("regardlessOfBloodType") : group}
+              </MenuItem>
             );
           })}
-          <button
-            type="button"
-            className="secim__dugme secim__dugme--genis"
-            aria-pressed={hasRegardless}
-            onClick={() => props.toggleBloodGroup(REGARDLESS_BLOOD_GROUP)}
-          >
-            {t("regardlessOfBloodType")}
-          </button>
-        </div>
-        <p className={bloodGroupError ? "secim-not secim-not--hata" : "secim-not"}>
-          {bloodGroupError ? t("requiredText") : t("maxGroupsHint", { max: MAX_BLOOD_GROUP_SELECTION })}
-        </p>
+        </TextField>
 
-        <div className="secim-baslik" id="kan-turu">{t("bloodType")}</div>
-        <div className="secim secim--sar" role="group" aria-labelledby="kan-turu">
+        <TextField
+          select
+          fullWidth
+          size="small"
+          margin="dense"
+          label={t("bloodType")}
+          value={d.bloodType}
+          error={bloodTypeError}
+          helperText={bloodTypeError ? t("requiredText") : ""}
+          slotProps={{ select: { multiple: true, renderValue: (v) => (v as string[]).map((x) => t(BLOOD_TYPE_KEYS[x] ?? x)).join(", ") } }}
+          onChange={(e) => props.setBloodType(e.target.value as unknown as string[])}
+        >
           {BLOOD_TYPES.map(([value, key]) => (
-            <button
-              key={value}
-              type="button"
-              className="secim__dugme"
-              aria-pressed={d.bloodType.includes(value)}
-              onClick={() => props.toggleBloodType(value)}
-            >
+            <MenuItem key={value} value={value}>
+              <Checkbox size="small" checked={d.bloodType.includes(value)} sx={{ p: 0, mr: 1 }} />
               {t(key)}
-            </button>
+            </MenuItem>
           ))}
-        </div>
-        {bloodTypeError && <p className="secim-not secim-not--hata">{t("requiredText")}</p>}
-      </Section>
+        </TextField>
 
-      <Section no={2} title={t("sectionPatient")}>
         <LabeledTextField
           label={t("fullName")}
           name="fullName"
@@ -150,15 +130,14 @@ export default function BloodDonationFormInputs(props: InputProps) {
           type="tel"
           label={t("phone")}
           name="phone"
-          slotProps={{ htmlInput: { inputMode: "tel" } }}
+          placeholder="0000 000 00 00"
+          slotProps={{ htmlInput: { inputMode: "tel" }, inputLabel: { shrink: true } }}
           value={d.phone}
           onChange={props.handleDonationInfoPhoneChange}
           error={phoneError}
           helperText={phoneError ? t("requiredText") : ""}
         />
-      </Section>
 
-      <Section no={3} title={t("sectionPlace")}>
         {/* dar telefonda "Düzenli İhtiyaç" tarihin altına iner; yoksa sayfa yana taşıyordu */}
         <div className="tarih-satiri">
           <div className="tarih-satiri__tarih">
@@ -206,26 +185,25 @@ export default function BloodDonationFormInputs(props: InputProps) {
           error={locationError}
           helperText={locationError ? t("requiredText") : `${d.location.length}/330`}
         />
-      </Section>
 
-      <Section no={4} title={t("sectionTemplate")}>
-        <div className="sablonlar" role="group" aria-label={t("templateSelection")}>
+        {/* PR #46'daki gibi numaralı renkli daireler; dar ekranda alt satıra geçer */}
+        <div className="sablon-baslik" id="sablon-baslik">{t("templateSelection")}</div>
+        <div className="sablonlar" role="group" aria-labelledby="sablon-baslik">
           {getTemplateList().map((template, index) => (
             <button
               type="button"
               key={template.id}
               className="sablon"
+              title={template.name}
+              aria-label={template.name}
               aria-pressed={props.selectedTemplate === index}
+              style={{ background: template.selectorColor, color: template.selectorInk }}
               onClick={() => props.handleTemplateChange(index)}
             >
-              <span className="sablon__renk" style={{ background: template.selectorColor, color: template.selectorInk }} aria-hidden="true">
-                {index + 1}
-              </span>
-              {template.name}
+              {index + 1}
             </button>
           ))}
         </div>
-      </Section>
     </form>
   );
 }

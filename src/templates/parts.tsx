@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
 import type { DonationInfo } from "../entities/DonationInfo";
-import { storyText } from "./storyText";
+import { storyText, type GorselDil } from "./storyText";
 import { capsTR } from "../utils/formUtils";
 
 // html2canvas SVG'yi ayrı resim olarak çizer: currentColor miras alınmaz, renk açıkça verilmeli
 const PATHS: Record<string, ReactNode> = {
+  drop: <path d="M12 3s-6 7-6 11a6 6 0 0 0 12 0c0-4-6-11-6-11z" />,
   user: (
     <>
       <circle cx="12" cy="8" r="4" />
@@ -71,24 +72,22 @@ export function Brand({ className }: { className?: string }) {
   );
 }
 
-// Görselin ana öğesi: 1 grup dev, 2 grup yan yana, 3–4 grup 2×2; "fark etmeksizin" → "Kan grubu fark etmez"
-export function Groups({ d }: { d: DonationInfo }) {
-  const { groups, anyGroup } = storyText(d);
+// Görselin ana öğesi: kan grupları, sitede kullanılan "A RH (-)" yazımıyla; boyu stories.tsx alana göre ayarlar
+export function Groups({ d, dil = "tr" }: { d: DonationInfo; dil?: GorselDil }) {
+  const { groups, anyGroup, yazi } = storyText(d, dil);
   if (anyGroup)
     return (
-      <div className="st-groups st-groups--any">
-        <span>Kan grubu</span>
-        <span>fark etmez</span>
+      <div className="st-groups st-groups--any" data-fit>
+        <span>{yazi.herGrup[0]}</span>
+        <span>{yazi.herGrup[1]}</span>
       </div>
     );
-  const cells = groups.length ? groups : [{ abo: "?", rh: "" }];
+  // PR #46'daki gibi: 1 grup tek satır, 2 grup alt alta, 3–4 grupta ilk ikisi üstte, kalanlar altta (virgülle)
+  const lines = groups.length === 2 ? [[groups[0]], [groups[1]]] : [groups.slice(0, 2), groups.slice(2)].filter((l) => l.length);
   return (
-    <div className={`st-groups st-groups--n${cells.length}`}>
-      {cells.map((g) => (
-        <div className="st-g" key={g.abo + g.rh}>
-          <span className="st-g__abo">{g.abo}</span>
-          <span className="st-g__rh">{g.rh}</span>
-        </div>
+    <div className="st-groups" data-fit>
+      {lines.map((l) => (
+        <span key={l.join()}>{l.join(", ")}</span>
       ))}
     </div>
   );

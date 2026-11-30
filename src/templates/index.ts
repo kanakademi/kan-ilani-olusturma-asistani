@@ -1,14 +1,19 @@
 import type { TemplateModule, TemplateListItem } from "./types";
-import { BiletStory, DamlaStory, GeceStory, SeftaliStory } from "./stories";
+import { CerceveStory, GeceStory, LavantaStory, NaneStory, PembeStory, RetroStory, TuruncuStory } from "./stories";
 
 /**
- * Template Registry — yeni şablon: stories.tsx'e bileşen, stories.css'e stil yaz, buraya ekle.
+ * Template Registry — Kan Akademi uygulamasının yedi şablonu (kan-akademi/kan-ilani-olusturma-asistani PR #46), aynı sıra ve renklerle (stories.tsx / stories.css).
+ * Yeni şablon: stories.css'e .il--<ad>, gerekirse stories.tsx SUSLER'e süs, buraya satır.
  */
+// sıra PR #46'daki gibi (ilk açılan Çerçeve)
 export const templates: TemplateModule[] = [
-    { Component: DamlaStory, config: { id: "damla", name: "Damla", selectorColor: "#d3172a", selectorInk: "#fff" } },
-    { Component: GeceStory, config: { id: "gece", name: "Gece", selectorColor: "#0e0a2e", selectorInk: "#fff" } },
-    { Component: BiletStory, config: { id: "bilet", name: "Bilet", selectorColor: "#fff8ef", selectorInk: "#c8102e" } },
-    { Component: SeftaliStory, config: { id: "seftali", name: "Şeftali", selectorColor: "#ffe0d8", selectorInk: "#b10f22" } },
+    { Component: CerceveStory, config: { id: "cerceve", name: "Çerçeve", selectorColor: "#da2f47", selectorInk: "#fff" } },
+    { Component: NaneStory, config: { id: "nane", name: "Nane", selectorColor: "#89e8e0", selectorInk: "#1a1730" } },
+    { Component: RetroStory, config: { id: "retro", name: "Retro", selectorColor: "#f74e47", selectorInk: "#fff" } },
+    { Component: TuruncuStory, config: { id: "turuncu", name: "Turuncu", selectorColor: "#ff9900", selectorInk: "#1a1730" } },
+    { Component: PembeStory, config: { id: "pembe", name: "Pembe", selectorColor: "#ff454f", selectorInk: "#fff" } },
+    { Component: GeceStory, config: { id: "gece", name: "Koyu", selectorColor: "#534e58", selectorInk: "#fff" } },
+    { Component: LavantaStory, config: { id: "lavanta", name: "Lavanta", selectorColor: "#4847ef", selectorInk: "#fff" } },
 ];
 
 const templateMap = new Map<string, TemplateModule>(templates.map((t) => [t.config.id, t]));

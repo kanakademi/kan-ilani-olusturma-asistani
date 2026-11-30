@@ -4,9 +4,19 @@ import html2canvas from "html2canvas";
 import { useTranslation } from "react-i18next";
 import "./BloodDonationFormContainer.css";
 import { formatDateToTurkish, formatPhoneNumber, hashData } from "../utils/formUtils";
-import { type DonationInfo, initialDonationInfo, REGARDLESS_BLOOD_GROUP, MAX_BLOOD_GROUP_SELECTION } from "../entities/DonationInfo";
+import {
+  type DonationInfo,
+  type RequiredField,
+  initialDonationInfo,
+  isDonationInfoComplete,
+  missingRequiredFields,
+  MIN_PHONE_LENGTH,
+  REGARDLESS_BLOOD_GROUP,
+} from "../entities/DonationInfo";
 import BloodDonationFormInputs from "./BloodDonationFormInputs";
+import IlanYukle, { type IlanTaslagi } from "./IlanYukle";
 import { getTemplateByIndex } from "../templates";
+import type { GorselDil } from "../templates/storyText";
 
 export default function BloodDonationFormContainer() {
   const { t, i18n } = useTranslation();
@@ -18,15 +28,18 @@ export default function BloodDonationFormContainer() {
   const previewRef = useRef<HTMLDivElement | null>(null);
   const [previewScale, setPreviewScale] = useState(1);
 
-  // 360px'lik görsel dar telefonda sığsın diye ekranda küçültülür; indirilen görsel yine 1080×1920
+  // 360×640 görsel kutusuna sığacak kadar küçültülür (masaüstü 1, dar telefonda ekran genişliğine göre); indirilen görsel yine 1080×1920
   useLayoutEffect(() => {
     const el = previewRef.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => setPreviewScale(Math.min(1, el.clientWidth / 360)));
+    const ro = new ResizeObserver(() => setPreviewScale(Math.min(1, el.clientWidth / 360, el.clientHeight / 640)));
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
 
+  // görsel dili: kullanıcı seçmediyse arayüz diliyle aynı
+  const [gorselDilSecimi, setGorselDilSecimi] = useState<GorselDil | null>(null);
+  const gorselDil: GorselDil = gorselDilSecimi ?? (i18n.language.startsWith("en") ? "en" : "tr");
   const selectedTemplate = getTemplateByIndex(selectedTemplateIndex);
   const TemplateComponent = selectedTemplate?.Component;
 
@@ -39,24 +52,17 @@ export default function BloodDonationFormContainer() {
     }));
   };
 
-  const toggleBloodGroup = (group: string) => {
-    setDonationInfo((prev) => {
-      const current = prev.bloodGroup;
-      let value: string[];
-      if (current.includes(group)) value = current.filter((g) => g !== group);
-      // "Fark etmeksizin" diğer gruplarla birlikte seçilemez; birini seçmek ötekini bırakır
-      else if (group === REGARDLESS_BLOOD_GROUP) value = [group];
-      else value = [...current.filter((g) => g !== REGARDLESS_BLOOD_GROUP), group];
-      if (value.length > MAX_BLOOD_GROUP_SELECTION) return prev; // düğme zaten kapalı; koruma
-      return { ...prev, bloodGroup: value };
-    });
-  };
+  // en fazla 4 grup (sınırı liste uygular); "fark etmeksizin" seçilince yalnızca o kalır (PR #46)
+  const setBloodGroups = (groups: string[]) =>
+    setDonationInfo((prev) => ({ ...prev, bloodGroup: groups.includes(REGARDLESS_BLOOD_GROUP) ? [REGARDLESS_BLOOD_GROUP] : groups }));
 
-  const toggleBloodType = (type: string) => {
-    setDonationInfo((prev) => ({
-      ...prev,
-      bloodType: prev.bloodType.includes(type) ? prev.bloodType.filter((x) => x !== type) : [...prev.bloodType, type],
-    }));
+  const setBloodType = (bloodType: string[]) => setDonationInfo((prev) => ({ ...prev, bloodType }));
+
+  // ilandan çıkarılan taslak önceki ilanın üstüne yazılmaz, boş formdan başlar; eksik alanlar kırmızı görünür
+  const taslaktanDoldur = (taslak: IlanTaslagi) => {
+    const date = taslak.date || initialDonationInfo.date;
+    setDonationInfo({ ...initialDonationInfo, ...taslak, phone: formatPhoneNumber(taslak.phone), date, dateFormatted: formatDateToTurkish(date) });
+    setShowErrors(true);
   };
 
   const handleDonationInfoPhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -114,7 +120,7 @@ export default function BloodDonationFormContainer() {
     setShowErrors(true);
     if (!imageRef.current) return;
 
-    const fieldLabels: Record<keyof Omit<DonationInfo, "isRegularNeed" | "dateFormatted">, string> = {
+    const fieldLabels: Record<RequiredField, string> = {
       bloodGroup: t("bloodGroup"),
       bloodType: t("bloodType"),
       fullName: t("fullName"),
@@ -124,17 +130,8 @@ export default function BloodDonationFormContainer() {
       location: t("location"),
     };
 
-    const missingFields: string[] = [];
-
-    (Object.keys(fieldLabels) as Array<keyof typeof fieldLabels>).forEach((key) => {
-      const val = donationInfo[key];
-      const filled = Array.isArray(val)
-        ? val.length > 0
-        : typeof val === "string"
-          ? val.trim() !== ""
-          : val != null;
-      if (!filled) missingFields.push(fieldLabels[key]);
-    });
+    // eksik alanlar tek kuraldan (kaydet ipucu da aynısını kullanır); burada yalnızca adları çevrilir
+    const missingFields = missingRequiredFields(donationInfo).map((key) => fieldLabels[key]);
 
     if (missingFields.length > 0) {
       const nounKey = missingFields.length === 1 ? "fillAllFieldsSingleNoun" : "fillAllFieldsMultipleNoun";
@@ -151,7 +148,7 @@ export default function BloodDonationFormContainer() {
       return;
     }
 
-    if (donationInfo.phone.length < 11) {
+    if (donationInfo.phone.length < MIN_PHONE_LENGTH) {
       Swal.fire({
         icon: "warning",
         confirmButtonText: t("close"),
@@ -168,6 +165,8 @@ export default function BloodDonationFormContainer() {
         onclone: (doc) => {
           const preview = doc.querySelector<HTMLElement>(".onizleme__olcek");
           if (preview) preview.style.transform = "none";
+          const box = doc.querySelector<HTMLElement>(".onizleme__kutu");
+          if (box) box.style.overflow = "visible";
         },
       });
 
@@ -179,6 +178,33 @@ export default function BloodDonationFormContainer() {
         throw new Error("Canvas export failed");
       }
 
+      const isMobile = /Android|iPhone|iPad|iPod/i.test(window.navigator.userAgent);
+      const file = new File([blob], "kan-bagis-ilani-formu.png", { type: "image/png" });
+
+      // telefonda paylaş menüsü "Resmi Kaydet" ile doğrudan galeriye kaydeder (iPhone'da indirme Dosyalar'a gider)
+      if (isMobile && navigator.canShare?.({ files: [file] })) {
+        try {
+          await navigator.share({ files: [file] });
+          updateCounter();
+          return;
+        } catch (e) {
+          if ((e as Error).name === "AbortError") return; // kullanıcı menüyü kapattı
+          // izin yoksa (ör. bekleme sonrası) aşağıdaki yollara düş
+        }
+      }
+
+      // uygulama içi tarayıcılar (WhatsApp, Instagram) indirmeyi yok sayar: iPhone'da görseli gösterip basılı tutarak kaydettir
+      if (/iPhone|iPad|iPod/i.test(window.navigator.userAgent)) {
+        Swal.fire({
+          imageUrl: canvas.toDataURL("image/png"),
+          imageAlt: t("downloadButtonAlt"),
+          html: t("longPressToSave"),
+          confirmButtonText: t("close"),
+        });
+        updateCounter();
+        return;
+      }
+
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.download = "kan-bagis-ilani-formu.png";
@@ -186,8 +212,6 @@ export default function BloodDonationFormContainer() {
       link.style.display = "none";
       link.target = "_blank";
       document.body.appendChild(link);
-
-      const isMobile = /Android|iPhone|iPad|iPod/i.test(window.navigator.userAgent);
 
       if (isMobile) {
         try {
@@ -242,25 +266,43 @@ export default function BloodDonationFormContainer() {
         selectedTemplate={selectedTemplateIndex}
         showErrors={showErrors}
         handleDonationInfoChange={handleDonationInfoChange}
-        toggleBloodGroup={toggleBloodGroup}
-        toggleBloodType={toggleBloodType}
+        setBloodGroups={setBloodGroups}
+        setBloodType={setBloodType}
         handleDonationInfoPhoneChange={handleDonationInfoPhoneChange}
         handleDonationInfoDateChange={handleDonationInfoDateChange}
         handleTemplateChange={handleTemplateChange}
+        ust={<IlanYukle onDoldur={taslaktanDoldur} />}
       />
 
       <aside className="onizleme" aria-label={t("preview")}>
         <div className="onizleme__baslik">{t("preview")}</div>
-        <div className="onizleme__alan" ref={previewRef} style={{ height: 640 * previewScale }}>
-          <div className="onizleme__olcek" style={{ transform: `scale(${previewScale})` }}>
-            {TemplateComponent && (
-              <TemplateComponent
-                imageRef={imageRef}
-                donationInfo={donationInfo}
-              />
-            )}
+        <div className="gorsel-dil" role="group" aria-label={t("imageLanguage")}>
+          <span>{t("imageLanguage")}</span>
+          {(["tr", "en"] as const).map((d) => (
+            <button key={d} type="button" aria-pressed={gorselDil === d} onClick={() => setGorselDilSecimi(d)}>
+              {d === "tr" ? "Türkçe" : "English"}
+            </button>
+          ))}
+        </div>
+        <div className="onizleme__alan" ref={previewRef}>
+          <div className="onizleme__kutu" style={{ width: 360 * previewScale, height: 640 * previewScale }}>
+            <div className="onizleme__olcek" style={{ transform: `scale(${previewScale})` }}>
+              {TemplateComponent && (
+                <TemplateComponent
+                  imageRef={imageRef}
+                  donationInfo={donationInfo}
+                  dil={gorselDil}
+                />
+              )}
+            </div>
           </div>
         </div>
+        {/* form tamamlanınca kaydet düğmesine yönlendirme (PR #46); indirmeyle aynı kural */}
+        {isDonationInfoComplete(donationInfo) && (
+          <p className="kaydet-ipucu" role="status">
+            ↓ {t("saveToGalleryHint")}
+          </p>
+        )}
         {/* eski resim-düğme yerine klavye ve ekran okuyucuyla da çalışan gerçek düğme */}
         <button type="button" className="download-image-button" onClick={downloadImage}>
           {t("downloadButtonAlt")}
