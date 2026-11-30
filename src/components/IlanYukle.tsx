@@ -92,7 +92,10 @@ export default function IlanYukle({ onDoldur }: { onDoldur: (taslak: IlanTaslagi
         gorselAl(e.dataTransfer.files[0]);
       }}
     >
-      <div className="ilan-yukle__baslik">{t("ilanYukleBaslik")}</div>
+      <div className="ilan-yukle__ust">
+        <span className="ilan-yukle__baslik">{t("ilanYukleBaslik")}</span>
+        <a className="ilan-yukle__panel" href="/yonetim/">← {t("ilanYuklePanel")}</a>
+      </div>
       <p className="ilan-yukle__aciklama">{t("ilanYukleAciklama")}</p>
       <TextField
         fullWidth

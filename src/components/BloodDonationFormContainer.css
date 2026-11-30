@@ -230,3 +230,14 @@
   width: 100%;
   cursor: zoom-out;
 }
+.ilan-yukle__ust {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+.ilan-yukle__panel {
+  font-size: 0.85rem;
+  color: inherit;
+}
