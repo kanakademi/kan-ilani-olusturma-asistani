@@ -14,6 +14,7 @@ import {
   REGARDLESS_BLOOD_GROUP,
 } from "../entities/DonationInfo";
 import BloodDonationFormInputs from "./BloodDonationFormInputs";
+import IlanYukle, { type IlanTaslagi } from "./IlanYukle";
 import { getTemplateByIndex } from "../templates";
 import type { GorselDil } from "../templates/storyText";
 
@@ -56,6 +57,13 @@ export default function BloodDonationFormContainer() {
     setDonationInfo((prev) => ({ ...prev, bloodGroup: groups.includes(REGARDLESS_BLOOD_GROUP) ? [REGARDLESS_BLOOD_GROUP] : groups }));
 
   const setBloodType = (bloodType: string[]) => setDonationInfo((prev) => ({ ...prev, bloodType }));
+
+  // ilandan çıkarılan taslak önceki ilanın üstüne yazılmaz, boş formdan başlar; eksik alanlar kırmızı görünür
+  const taslaktanDoldur = (taslak: IlanTaslagi) => {
+    const date = taslak.date || initialDonationInfo.date;
+    setDonationInfo({ ...initialDonationInfo, ...taslak, phone: formatPhoneNumber(taslak.phone), date, dateFormatted: formatDateToTurkish(date) });
+    setShowErrors(true);
+  };
 
   const handleDonationInfoPhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const formatted = formatPhoneNumber(e.target.value);
@@ -263,6 +271,7 @@ export default function BloodDonationFormContainer() {
         handleDonationInfoPhoneChange={handleDonationInfoPhoneChange}
         handleDonationInfoDateChange={handleDonationInfoDateChange}
         handleTemplateChange={handleTemplateChange}
+        ust={<IlanYukle onDoldur={taslaktanDoldur} />}
       />
 
       <aside className="onizleme" aria-label={t("preview")}>

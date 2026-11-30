@@ -19,6 +19,7 @@ interface InputProps {
   handleDonationInfoPhoneChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
   handleDonationInfoDateChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
   handleTemplateChange: (index: number) => void;
+  ust?: React.ReactNode; // formun üstünde gösterilecek ek bölüm (ilandan doldur kutusu)
 }
 
 export default function BloodDonationFormInputs(props: InputProps) {
@@ -68,6 +69,7 @@ export default function BloodDonationFormInputs(props: InputProps) {
 
   return (
     <form className="form" onSubmit={(e) => e.preventDefault()}>
+        {props.ust}
         {/* uzun düğme ızgarası yerine açılır liste: ekranda tek alan görünür (eski sitedeki gibi) */}
         <TextField
           select

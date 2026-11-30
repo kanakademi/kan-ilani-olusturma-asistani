@@ -181,3 +181,52 @@
     margin: 4px auto 0;
   }
 }
+
+/* ilandan doldur kutusu: yalnızca panele giriş yapmış kişiye çizilir (IlanYukle.tsx) */
+.ilan-yukle {
+  margin-bottom: 12px;
+  padding: 12px;
+  border: 1px dashed var(--cizgi);
+  border-radius: 12px;
+  background: var(--yuzey);
+}
+.ilan-yukle__baslik {
+  font-weight: 700;
+}
+.ilan-yukle__aciklama,
+.ilan-yukle__durum {
+  margin: 4px 0;
+  font-size: 0.85rem;
+  color: var(--color-muted);
+}
+.ilan-yukle__durum--hata {
+  color: var(--hata);
+}
+.ilan-yukle__gorsel {
+  display: block;
+  max-height: 420px; /* doğrulama için okunur boyutta kalır */
+  max-width: 100%;
+  margin: 4px 0;
+  border-radius: 8px;
+}
+.ilan-yukle__dugmeler {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+.ilan-yukle__gorsel-dugme {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+.ilan-yukle__gorsel--buyuk {
+  max-height: none;
+  width: 100%;
+}
+.ilan-yukle__gorsel-dugme[aria-pressed="true"] {
+  width: 100%;
+  cursor: zoom-out;
+}
